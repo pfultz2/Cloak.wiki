@@ -1,4 +1,4 @@
-One of the requirements of turing completeness is recursion. However, macros don't expand recursively, but there are two ways we can work around this. Both ways are complementary to each other. 
+As we all know macros don't expand recursively, but there are two ways we can work around this. Both ways are complementary to each other. 
 
 First, we can make macros re-entrant(up to a certain recursion level) by detecting the recursion state of the macro and calling another macro. This is cumbersome because we have to write a macro for each recursion level.
 
