@@ -102,15 +102,12 @@ Now with all these macros we can write a recursive `REPEAT` macro like this:
 Now this example is limited to 10 recursion levels. Now exceeding this level will cause the algorithm to stop just like it would stop in a computer because of a stack overflow. Here is an example of a `FOREVER` macro:
 
     //This is the interface
-    #define FOREVER_S(s, m, ...) \
-            IF(1)(FOREVER_I, EAT)(OBSTRUCT(), INC(s), m, __VA_ARGS__)
+    #define FOREVER_S(s) FOREVER_I(OBSTRUCT(), INC(s))
+
     //This is the implementation
     #define FOREVER_INDIRECT() FOREVER_S
-    #define FOREVER_I(_, s, m, ...) \
-            EXPR_S _(s)( \
-                FOREVER_INDIRECT _()(s, m, __VA_ARGS__) \
-            )\
-            m _(s, __VA_ARGS__)
+    #define FOREVER_I(_, s) \
+        s, EXPR_S _(s)(FOREVER_INDIRECT _()(s))
 
 Now the question is, if we gave it an infinite number of recursion levels would this algorithm complete? This is known as the halting problem, and turing completeness is necessary to prove the undecidability of the halting problem. So as you can see, the preprocessor can act as a turing complete language, but instead of being limited to the finite memory of a computer it is instead limited by the finite number of recursion depths defined.
 
