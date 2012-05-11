@@ -81,9 +81,14 @@ Now if we want to implement say a `REPEAT` macro, then we need a few more macros
     #define EXPAND(...) __VA_ARGS__
     #define WHEN(c) IF(c)(EXPAND, EAT)
 
-Now with all these macros we can write a recursive `REPEAT` macro like this:
+Now with all these macros we can write a recursive `REPEAT` macro. We split the macro in two parts in the interface and implementation. This just makes it easier to set up any values that will be used several times, such as incrementing the recursion state and decrementing the repeat counter. Also we pass the `OBSTRUCT` macro in as the first parameter. This is just to make it easier and cleaner to write a deferred expression in the implementation. So instead of writing `DEFER(WHEN)(n)`, we will just write `WHEN _(n)`.
 
     //This is the interface
+    //REPEAT_S(s, n, m, data...)
+    // s    - This is the current recursion state
+    // n    - This the number of repeats
+    // m    - This is macro to be called at each repeat: m(s, n, data...)
+    // data - data is passed to the macro, in addition to the counter and state.
     #define REPEAT_S(s, n, m, ...) \
             REPEAT_I(OBSTRUCT(), INC(s), DEC(n), m, __VA_ARGS__)
     //This is the implementation
@@ -108,6 +113,9 @@ Now this example is limited to 10 recursion levels. Now exceeding this level wil
     #define FOREVER_INDIRECT() FOREVER_S
     #define FOREVER_I(_, s) \
         s, EXPR_S _(s)(FOREVER_INDIRECT _()(s))
+
+    //This could run forever
+    EXPR_S(0)(FOREVER_S(0))
 
 Now the question is, if we gave it an infinite number of recursion levels would this algorithm complete? This is known as the halting problem, and turing completeness is necessary to prove the undecidability of the halting problem. So as you can see, the preprocessor can act as a turing complete language, but instead of being limited to the finite memory of a computer it is instead limited by the finite number of recursion depths defined.
 
