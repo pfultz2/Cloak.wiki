@@ -78,6 +78,8 @@ Now if we want to implement say a `REPEAT` macro, then we need a few more macros
     #define IF(c) IIF(BOOL(c))
 
     #define EAT(...)
+    #define EXPAND(...) __VA_ARGS__
+    #define WHEN(c) IF(c)(EXPAND, EAT)
 
 Now with all these macros we can write a recursive `REPEAT` macro like this:
 
