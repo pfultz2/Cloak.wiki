@@ -86,8 +86,8 @@ Now with all these macros we can write a recursive `REPEAT` macro. We split the 
     //This is the interface
     //REPEAT_S(s, n, m, data...)
     // s    - This is the current recursion state
-    // n    - This the number of repeats
-    // m    - This is macro to be called at each repeat: m(s, n, data...)
+    // n    - This is the number of repeats
+    // m    - A macro to be called at each repeat: m(s, n, data...)
     // data - data is passed to the macro, in addition to the counter and state.
     #define REPEAT_S(s, n, m, ...) \
             REPEAT_I(OBSTRUCT(), INC(s), DEC(n), m, __VA_ARGS__)
