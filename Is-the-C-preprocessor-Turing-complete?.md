@@ -85,13 +85,14 @@ Now with all these macros we can write a recursive `REPEAT` macro like this:
 
     //This is the interface
     #define REPEAT_S(s, n, m, ...) \
-            REPEAT_I(OBSTRUCT(), INC(s), n, m, __VA_ARGS__)
+            REPEAT_I(OBSTRUCT(), INC(s), DEC(n), m, __VA_ARGS__)
     //This is the implementation
-    #define REPEAT_INDIRECT() REPEAT_I
+    #define REPEAT_INDIRECT() REPEAT_S
     #define REPEAT_I(_, s, n, m, ...) \
-            WHEN _(n)(EXPR_S _(s)( \
-                REPEAT_INDIRECT _()(OBSTRUCT _(), INC _(s), DEC _(n), m, __VA_ARGS__) \
-            ))\
+            WHEN _(n) \
+            ( \
+                EXPR_S _(s)(REPEAT_INDIRECT _()(s, n, m, __VA_ARGS__) ) \
+            ) \
             m _(s, n, __VA_ARGS__)
 
     //An example of using this macro
