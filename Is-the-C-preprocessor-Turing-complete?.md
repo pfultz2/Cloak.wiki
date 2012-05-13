@@ -1,4 +1,4 @@
-One of the requirements for a language to be turing complete, is it must be able to implement recursion. As we all know macros don't expand recursively, but there are two ways we can work around this. Both ways are complementary to each other. 
+One of the requirements for a language to be turing complete, is that it must be able to implement recursion. As we all know macros don't expand recursively, but there are two ways we can work around this. Both ways are complementary to each other. 
 
 First, we can make macros re-entrant(up to a certain recursion level) by detecting the recursion state of the macro and calling another macro. This is cumbersome because we have to write a macro for each recursion level.
 
