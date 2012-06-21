@@ -1,3 +1,4 @@
+
 # Basic
 ## Pattern Matching
 The `##` operator is used to concatenate two tokens into one token. This is provides a very powerful way to do pattern matching. Say we want to write a `IIF` macro, we could write it like this:
@@ -97,5 +98,7 @@ Next we use the `COMPL` macro that we wrote to inverse this result, and then cal
 #define BOOL(x) COMPL(NOT(x))
 #define IF(c) IIF(BOOL(c))
 ```
-
+# Recursion
+Unfortunately, macros can't expand recursively. When a macro expands its painted blue, and can no longer expand for that scan. First, there are ways to work around this to keep macros expanding. Secondly, we can detect if a macro is painted blue(because it wont expand) and use this state to expand to a different macro.
+## Deferred expression
 
