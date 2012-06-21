@@ -149,4 +149,98 @@ We can use this to write a `REPEAT` macro. We split the macro in two parts in th
 #define M(s, i, _) i
 EXPR_S(0)(REPEAT_S(0, 8, M, ~)) // 0 1 2 3 4 5 6 7
 ```
+## Active arguments
+An active argument is an argument that expands each time that it is scanned by the preprocessor. For example:
+```C++
+#define A(n) \
+    DEFER(A_INDIRECT)()(INC(n)) \
 
+#define A_INDIRECT() A
+
+#define X(arg) arg
+#define Y(arg) X(arg)
+#define Z(arg) Y(arg)
+
+   A(0)   // A_INDIRECT()(1)
+X( A(0) ) // A_INDIRECT()(2)
+Y( A(0) ) // A_INDIRECT()(3)
+Z( A(0) ) // A_INDIRECT()(4)
+```
+In the above, each invocation of A is subjected to a different number of scans, which causes the results to be different each time. 
+Normally, unlike the example in the previous example, an active argument eventually reaches a terminal, or inactive, state. For example,
+```C++
+#define B(n) \
+    n WHEN(n) \
+    ( \
+        B_INDIRECT OBSTRUCT()()(DEC(n)) \
+    ) \
+    /**/
+#define B_INDIRECT() B
+
+#define ID(x) x
+
+#define SCAN(x) ID(ID(ID(ID(ID(x)))))
+
+SCAN( B(0) ) // 0
+SCAN( B(1) ) // 1 0
+SCAN( B(2) ) // 2 1 0
+SCAN( B(3) ) // 3 2 1 0
+```
+Here, each invocation of B creates an active argument that eventually reaches a terminal state. However, each invocation reaches that terminal state at a different time (i.e. after a different number of scans).
+
+Not all useful active arguments reach a terminal state. The following code produces an infinite list:
+```C++
+#define HEAD(list) HEAD_I list
+#define HEAD_I(head, tail) head
+
+#define TAIL(list) TAIL_I list
+#define TAIL_I(head, tail) tail
+
+#define STREAM(x, op, data) (x, STREAM_I(x, op, data))
+#define STREAM_INDIRECT() STREAM_I
+#define STREAM_I(x, op, data) \
+    IIF(IS_PAREN(TAIL_I(~, ()))) \
+    ( \
+        STREAM_INDIRECT OBSTRUCT()()(x, op, data) EAT, \
+        STREAM_II \
+    )(op(x, data), op, data) \
+    /**/
+#define STREAM_II(x, op, data) \
+    (x, DEFER(STREAM_INDIRECT)()(x, op, data)) \
+    /**/
+
+#define NATURALS STREAM(0, NATURALS_OP, ~)
+#define NATURALS_OP(x, _) INC(x)
+
+HEAD(NATURALS)             // 0
+HEAD(TAIL(NATURALS))       // 1
+HEAD(TAIL(TAIL(NATURALS))) // 2
+```
+The `NATURALS` macro conceptually expands to a list of all natural numbers. (Because this code is using `INC`, the value eventually will saturate, causing an infinite list of values saturated to maximum of `INC`(which is 9 for the examples in this page) from that point on.) 
+
+We can also use active arguments for recursion. We can define an `EVAL` macro like this:
+```C++
+#define EVAL(...) A(A(A(__VA_ARGS__)))
+#define A(...) B(B(B(__VA_ARGS__)))
+#define B(...) C(C(C(__VA_ARGS__)))
+#define C(...) D(D(D(__VA_ARGS__)))
+#define D(...) E(E(E(__VA_ARGS__)))
+#define E(...) __VA_ARGS__
+```
+This basically forces several scans causing the active argument to expand several times. Here is how a `REPEAT` macro could be implemented:
+```C++
+#define REPEAT(count, macro, ...) \
+    WHEN(count) \
+    ( \
+        REPEAT_INDIRECT OBSTRUCT() () \
+        ( \
+            DEC(count), macro, __VA_ARGS__ \
+        ) \
+        macro OBSTRUCT() \
+        ( \
+            DEC(count), __VA_ARGS__ \
+        ) \
+    ) \
+#define REPEAT_INDIRECT() REPEAT
+```
+This form of recursion, while interesting, has several major drawbacks. Most of them can be minimized, in one way or another, but a fundamental problem is efficiency. Eventually, the active argument reaches a terminal state--at which point it no longer changes--and no further scans are required to produce the final result. However, further scans are applied anyway--exponentially. Another drawback is that this approach effectively enforces a continuation style because it destroys call-and-return semantics. In the above example, the result of the "nested" use of `REPEAT` is not needed for further calculation, so it isn't an issue. That is not always the case. 
