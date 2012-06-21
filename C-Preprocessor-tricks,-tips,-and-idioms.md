@@ -1,4 +1,3 @@
-
 # Basic
 ## Pattern Matching
 The `##` operator is used to concatenate two tokens into one token. This is provides a very powerful way to do pattern matching. Say we want to write a `IIF` macro, we could write it like this:
@@ -101,4 +100,53 @@ Next we use the `COMPL` macro that we wrote to inverse this result, and then cal
 # Recursion
 Unfortunately, macros can't expand recursively. When a macro expands its painted blue, and can no longer expand for that scan. First, there are ways to work around this to keep macros expanding. Secondly, we can detect if a macro is painted blue(because it wont expand) and use this state to expand to a different macro.
 ## Deferred expression
+A deferred expression is an expression that requires more scans to fully expand. Heres an example:
+```C++
+#define EMPTY()
+#define DEFER(id) id EMPTY()
+#define OBSTRUCT(id) id DEFER(EMPTY)()
+#define EXPR(...) __VA_ARGS__
+
+#define A() 123
+A() // Expands to 123
+DEFER(A)() // Expands to A () because it requires one more scan to fully expand
+EXPR(DEFER(A)()) // Expands to 123, because the EXPR macro forces another scan
+```
+Why is this important? Well when macros are scanned and expanded, they are painted blue, which means they can no longer expand for that one scan; but when the preprocessor starts another scan all these blue painted macros are cleared, which means they can expand again. So what that means for us, is we can create multiple EXPR macros, which will let our deferred expression expand on different preprocessor scans:
+```C++
+#define EXPR_S(s) PRIMITIVE_CAT(EXPR_, s)
+#define EXPR_0(...) __VA_ARGS__
+#define EXPR_1(...) __VA_ARGS__
+#define EXPR_2(...) __VA_ARGS__
+#define EXPR_3(...) __VA_ARGS__
+#define EXPR_4(...) __VA_ARGS__
+#define EXPR_5(...) __VA_ARGS__
+#define EXPR_6(...) __VA_ARGS__
+#define EXPR_7(...) __VA_ARGS__
+#define EXPR_8(...) __VA_ARGS__
+#define EXPR_9(...) __VA_ARGS__
+```
+We can use this to write a `REPEAT` macro. We split the macro in two parts in the interface and implementation. This just makes it easier to set up any values that will be used several times, such as incrementing the recursion state and decrementing the repeat counter. Also we pass the `OBSTRUCT` macro in as the first parameter. This is just to make it easier and cleaner to write a deferred expression in the implementation. So instead of writing `DEFER(WHEN)(n)`, we will just write `WHEN _(n)`.
+```C++
+//This is the interface
+//REPEAT_S(s, n, m, data...)
+// s    - This is the current recursion state
+// n    - This is the number of repeats
+// m    - A macro to be called at each repeat: m(s, n, data...)
+// data - data is passed to the macro, in addition to the counter and state.
+#define REPEAT_S(s, n, m, ...) \
+        REPEAT_I(OBSTRUCT(), INC(s), DEC(n), m, __VA_ARGS__)
+//This is the implementation
+#define REPEAT_INDIRECT() REPEAT_S
+#define REPEAT_I(_, s, n, m, ...) \
+        WHEN _(n) \
+        ( \
+            EXPR_S _(s)(REPEAT_INDIRECT _()(s, n, m, __VA_ARGS__) ) \
+        ) \
+        m _(s, n, __VA_ARGS__)
+
+//An example of using this macro
+#define M(s, i, _) i
+EXPR_S(0)(REPEAT_S(0, 8, M, ~)) // 0 1 2 3 4 5 6 7
+```
 
