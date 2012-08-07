@@ -96,7 +96,7 @@ Now with all these macros we can write a recursive `REPEAT` macro. We use a `REP
     #define M(s, i, _) i
     EVAL(REPEAT(8, M, ~)) // 0 1 2 3 4 5 6 7
 
-Now this example is limited to 10 repeats, Just like a repeat counter would be limited by the finite memory of the computer. Furthermore, we could define a `FOREVER` macro:
+Now this example is limited to 10 repeats, because of limitations of the counter. Just like a repeat counter in a computer would be limited by the finite memory. Multiple repeat counters could be combined together to workaround this limitation, just like in a computer. Furthermore, we could define a `FOREVER` macro:
 
     #define FOREVER() \
         ? \
@@ -105,4 +105,4 @@ Now this example is limited to 10 repeats, Just like a repeat counter would be l
     // Outputs question marks forever
     EVAL(FOREVER())
 
-This will output `?` forever. Now the question is, if we gave it an infinite number of scans would this algorithm complete? This is known as the halting problem, and Turing completeness is necessary to prove the undecidability of the halting problem. So as you can see, the preprocessor can act as a Turing complete language, but instead of being limited to the finite memory of a computer it is instead limited by the finite number of scans applied.
+This will try to output `?` forever, but will eventually stop because there are no more scans being applied. Now the question is, if we gave it an infinite number of scans would this algorithm complete? This is known as the halting problem, and Turing completeness is necessary to prove the undecidability of the halting problem. So as you can see, the preprocessor can act as a Turing complete language, but instead of being limited to the finite memory of a computer it is instead limited by the finite number of scans applied.
