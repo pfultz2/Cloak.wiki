@@ -76,20 +76,20 @@ Next we need a few more macros to do logic:
     #define EXPAND(...) __VA_ARGS__
     #define WHEN(c) IF(c)(EXPAND, EAT)
 
-Now with all these macros we can write a recursive `REPEAT` macro. We use a `REPEAT_INDIRECT` macro to refer back to itself recursively. This prevents the macro from being painted blue, since it will expand on a different scan(and using a different disabling context).
+Now with all these macros we can write a recursive `REPEAT` macro. We use a `REPEAT_INDIRECT` macro to refer back to itself recursively. This prevents the macro from being painted blue, since it will expand on a different scan(and using a different disabling context). Furthermore, we use the `OBSTRUCT` macro because it needs to be deferred for two scans. 
 
     #define REPEAT(count, macro, ...) \
         WHEN(count) \
         ( \
-            REPEAT_INDIRECT OBSTRUCT() () \
+            OBSTRUCT(REPEAT_INDIRECT) () \
             ( \
                 DEC(count), macro, __VA_ARGS__ \
             ) \
-            macro OBSTRUCT() \
+            OBSTRUCT(macro) \
             ( \
                 DEC(count), __VA_ARGS__ \
             ) \
-        ) \
+        )
     #define REPEAT_INDIRECT() REPEAT
 
     //An example of using this macro
@@ -100,7 +100,9 @@ Now this example is limited to 10 repeats, Just like a repeat counter would be l
 
     #define FOREVER() \
         ? \
-        FOREVER_INDIRECT OBSTRUCT() ()
+        OBSTRUCT(FOREVER_INDIRECT) () ()
     #define FOREVER_INDIRECT() FOREVER
+    // Outputs question marks forever
+    EVAL(FOREVER())
 
 This will output `?` forever. Now the question is, if we gave it an infinite number of scans would this algorithm complete? This is known as the halting problem, and Turing completeness is necessary to prove the undecidability of the halting problem. So as you can see, the preprocessor can act as a Turing complete language, but instead of being limited to the finite memory of a computer it is instead limited by the finite number of scans applied.
