@@ -1,27 +1,24 @@
-One of the requirements for a language to be turing complete, is that it must be able to implement recursion. As we all know macros don't expand recursively, but there are two ways we can work around this. Both ways are complementary to each other. 
+One of the requirements for a language to be turing complete, is that it must be able to implement recursion. As we all know macros don't expand recursively, but there are ways we can work around this.
 
-First, we can make macros re-entrant(up to a certain recursion level) by detecting the recursion state of the macro and calling another macro. This is cumbersome because we have to write a macro for each recursion level.
-
-The second way of doing recursion in the preprocessor is to use a deferred expression. A deferred expression is an expression that requires more scans to fully expand:
+The easiest way of doing recursion in the preprocessor is to use a deferred expression. A deferred expression is an expression that requires more scans to fully expand:
 
     #define EMPTY()
     #define DEFER(id) id EMPTY()
-    #define OBSTRUCT(id) id DEFER(EMPTY)()
-    #define EXPR(...) __VA_ARGS__
+    #define EXPAND(...) __VA_ARGS__
 
     #define A() 123
     A() // Expands to 123
     DEFER(A)() // Expands to A () because it requires one more scan to fully expand
-    EXPR(DEFER(A)()) // Expands to 123, because the EXPR macro forces another scan
+    EXPAND(DEFER(A)()) // Expands to 123, because the EXPAND macro forces another scan
 
-Why is this important? Well when a macro is scanned and expanding, it creates a disabling context. This disabling context will cause a token, that refers to the currently expanding macro, to be painted blue. Thus, once its painted blue, the macro will no longer expand. This is why macros don't expand recursively. However, a disabling context only exists during one scan, so by deferring an expansion we can prevent our macros from becoming painted blue. We will just need to apply more scans to the expression:
+Why is this important? Well when a macro is scanned and expanding, it creates a disabling context. This disabling context will cause a token, that refers to the currently expanding macro, to be painted blue. Thus, once its painted blue, the macro will no longer expand. This is why macros don't expand recursively. However, a disabling context only exists during one scan, so by deferring an expansion we can prevent our macros from becoming painted blue. We will just need to apply more scans to the expression. We can do that using this `EVAL` macro:
 
-    #define EVAL(...) A(A(A(__VA_ARGS__)))
-    #define A(...) B(B(B(__VA_ARGS__)))
-    #define B(...) C(C(C(__VA_ARGS__)))
-    #define C(...) D(D(D(__VA_ARGS__)))
-    #define D(...) E(E(E(__VA_ARGS__)))
-    #define E(...) __VA_ARGS__
+    #define EVAL(...)  EVAL1(EVAL1(EVAL1(__VA_ARGS__)))
+    #define EVAL1(...) EVAL2(EVAL2(EVAL2(__VA_ARGS__)))
+    #define EVAL2(...) EVAL3(EVAL3(EVAL3(__VA_ARGS__)))
+    #define EVAL3(...) EVAL4(EVAL4(EVAL4(__VA_ARGS__)))
+    #define EVAL4(...) EVAL5(EVAL5(EVAL5(__VA_ARGS__)))
+    #define EVAL5(...) __VA_ARGS__
 
 Now if we want to implement a `REPEAT` macro using recursion, first we need some increment and decrement operators to handle state:
 
@@ -76,16 +73,16 @@ Next we need a few more macros to do logic:
     #define EXPAND(...) __VA_ARGS__
     #define WHEN(c) IF(c)(EXPAND, EAT)
 
-Now with all these macros we can write a recursive `REPEAT` macro. We use a `REPEAT_INDIRECT` macro to refer back to itself recursively. This prevents the macro from being painted blue, since it will expand on a different scan(and using a different disabling context). Furthermore, we use the `OBSTRUCT` macro because it needs to be deferred for two scans. 
+Now with all these macros we can write a recursive `REPEAT` macro. We use a `REPEAT_INDIRECT` macro to refer back to itself recursively. This prevents the macro from being painted blue, since it will expand on a different scan(and using a different disabling context).
 
     #define REPEAT(count, macro, ...) \
         WHEN(count) \
         ( \
-            OBSTRUCT(REPEAT_INDIRECT) () \
+            DEFER(REPEAT_INDIRECT) () \
             ( \
                 DEC(count), macro, __VA_ARGS__ \
             ) \
-            OBSTRUCT(macro) \
+            DEFER(macro) \
             ( \
                 DEC(count), __VA_ARGS__ \
             ) \
@@ -100,9 +97,10 @@ Now this example is limited to 10 repeats, because of limitations of the counter
 
     #define FOREVER() \
         ? \
-        OBSTRUCT(FOREVER_INDIRECT) () ()
+        DEFER(FOREVER_INDIRECT) () ()
     #define FOREVER_INDIRECT() FOREVER
     // Outputs question marks forever
     EVAL(FOREVER())
 
 This will try to output `?` forever, but will eventually stop because there are no more scans being applied. Now the question is, if we gave it an infinite number of scans would this algorithm complete? This is known as the halting problem, and Turing completeness is necessary to prove the undecidability of the halting problem. So as you can see, the preprocessor can act as a Turing complete language, but instead of being limited to the finite memory of a computer it is instead limited by the finite number of scans applied.
+
