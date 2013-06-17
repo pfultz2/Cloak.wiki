@@ -143,6 +143,6 @@ We use a `REPEAT_INDIRECT` macro to refer back to itself recursively. This preve
 #define REPEAT_INDIRECT() REPEAT
 
 //An example of using this macro
-#define M(s, i, _) i
+#define M(i, _) i
 EVAL(REPEAT(8, M, ~)) // 0 1 2 3 4 5 6 7
 ```
