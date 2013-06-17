@@ -110,6 +110,7 @@ A deferred expression is an expression that requires more scans to fully expand.
 ```C++
 #define EMPTY()
 #define DEFER(id) id EMPTY()
+#define OBSTRUCT(...) __VA_ARGS__ DEFER(EMPTY)()
 #define EXPAND(...) __VA_ARGS__
 
 #define A() 123
@@ -126,16 +127,16 @@ Why is this important? Well when a macro is scanned and expanding, it creates a 
 #define EVAL4(...) EVAL5(EVAL5(EVAL5(__VA_ARGS__)))
 #define EVAL5(...) __VA_ARGS__
 ```
-We use a `REPEAT_INDIRECT` macro to refer back to itself recursively. This prevents the macro from being painted blue, since it will expand on a different scan(and using a different disabling context).
+We use a `REPEAT_INDIRECT` macro to refer back to itself recursively. This prevents the macro from being painted blue, since it will expand on a different scan(and using a different disabling context). We use `OBSTRUCT` here, which will defer the expansion twice. This is necessary because the conditional `WHEN` applies one scan already.
 ```C++
 #define REPEAT(count, macro, ...) \
     WHEN(count) \
     ( \
-        DEFER(REPEAT_INDIRECT) () \
+        OBSTRUCT(REPEAT_INDIRECT) () \
         ( \
             DEC(count), macro, __VA_ARGS__ \
         ) \
-        DEFER(macro) \
+        OBSTRUCT(macro) \
         ( \
             DEC(count), __VA_ARGS__ \
         ) \
