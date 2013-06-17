@@ -97,150 +97,52 @@ Next we use the `COMPL` macro that we wrote to inverse this result, and then cal
 #define BOOL(x) COMPL(NOT(x))
 #define IF(c) IIF(BOOL(c))
 ```
+We can also create a `WHEN` macro, that only expands whats next, if the condition is true, otherwise it will expand to nothing:
+```C++
+#define EAT(...)
+#define EXPAND(...) __VA_ARGS__
+#define WHEN(c) IF(c)(EXPAND, EAT)
+```
 # Recursion
-Unfortunately, macros can't expand recursively. When a macro expands its painted blue, and can no longer expand for that scan. First, there are ways to work around this to keep macros expanding. Secondly, we can detect if a macro is painted blue(because it wont expand) and use this state to expand to a different macro.
+Unfortunately, macros can't expand recursively. When a macro expands, it can become painted blue, which prevents it from expanding anymore. First, there are ways to work around this to prevent macros from being painted blue. Secondly, we can detect if a macro is painted blue(because it wont expand) and use this state to expand to a different macro.
 ## Deferred expression
 A deferred expression is an expression that requires more scans to fully expand. Heres an example:
 ```C++
 #define EMPTY()
 #define DEFER(id) id EMPTY()
-#define OBSTRUCT(id) id DEFER(EMPTY)()
-#define EXPR(...) __VA_ARGS__
+#define EXPAND(...) __VA_ARGS__
 
 #define A() 123
 A() // Expands to 123
 DEFER(A)() // Expands to A () because it requires one more scan to fully expand
-EXPR(DEFER(A)()) // Expands to 123, because the EXPR macro forces another scan
+EXPAND(DEFER(A)()) // Expands to 123, because the EXPAND macro forces another scan
 ```
-Why is this important? Well when macros are scanned and expanded, they are painted blue, which means they can no longer expand for that one scan; but when the preprocessor starts another scan all these blue painted macros are cleared, which means they can expand again. So what that means for us, is we can create multiple EXPR macros, which will let our deferred expression expand on different preprocessor scans:
+Why is this important? Well when a macro is scanned and expanding, it creates a disabling context. This disabling context will cause a token, that refers to the currently expanding macro, to be painted blue. Thus, once its painted blue, the macro will no longer expand. This is why macros don't expand recursively. However, a disabling context only exists during one scan, so by deferring an expansion we can prevent our macros from becoming painted blue. We will just need to apply more scans to the expression. We can do that using this `EVAL` macro:
 ```C++
-#define EXPR_S(s) PRIMITIVE_CAT(EXPR_, s)
-#define EXPR_0(...) __VA_ARGS__
-#define EXPR_1(...) __VA_ARGS__
-#define EXPR_2(...) __VA_ARGS__
-#define EXPR_3(...) __VA_ARGS__
-#define EXPR_4(...) __VA_ARGS__
-#define EXPR_5(...) __VA_ARGS__
-#define EXPR_6(...) __VA_ARGS__
-#define EXPR_7(...) __VA_ARGS__
-#define EXPR_8(...) __VA_ARGS__
-#define EXPR_9(...) __VA_ARGS__
+#define EVAL(...)  EVAL1(EVAL1(EVAL1(__VA_ARGS__)))
+#define EVAL1(...) EVAL2(EVAL2(EVAL2(__VA_ARGS__)))
+#define EVAL2(...) EVAL3(EVAL3(EVAL3(__VA_ARGS__)))
+#define EVAL3(...) EVAL4(EVAL4(EVAL4(__VA_ARGS__)))
+#define EVAL4(...) EVAL5(EVAL5(EVAL5(__VA_ARGS__)))
+#define EVAL5(...) __VA_ARGS__
 ```
-We can use this to write a `REPEAT` macro. We split the macro in two parts in the interface and implementation. This just makes it easier to set up any values that will be used several times, such as incrementing the recursion state and decrementing the repeat counter. Also we pass the `OBSTRUCT` macro in as the first parameter. This is just to make it easier and cleaner to write a deferred expression in the implementation. So instead of writing `DEFER(WHEN)(n)`, we will just write `WHEN _(n)`.
-```C++
-//This is the interface
-//REPEAT_S(s, n, m, data...)
-// s    - This is the current recursion state
-// n    - This is the number of repeats
-// m    - A macro to be called at each repeat: m(s, n, data...)
-// data - data is passed to the macro, in addition to the counter and state.
-#define REPEAT_S(s, n, m, ...) \
-        REPEAT_I(OBSTRUCT(), INC(s), DEC(n), m, __VA_ARGS__)
-//This is the implementation
-#define REPEAT_INDIRECT() REPEAT_S
-#define REPEAT_I(_, s, n, m, ...) \
-        WHEN _(n) \
-        ( \
-            EXPR_S _(s)(REPEAT_INDIRECT _()(s, n, m, __VA_ARGS__) ) \
-        ) \
-        m _(s, n, __VA_ARGS__)
-
-//An example of using this macro
-#define M(s, i, _) i
-EXPR_S(0)(REPEAT_S(0, 8, M, ~)) // 0 1 2 3 4 5 6 7
-```
-## Active arguments
-An active argument is an argument that expands each time that it is scanned by the preprocessor. For example:
-```C++
-#define A(n) \
-    DEFER(A_INDIRECT)()(INC(n)) \
-
-#define A_INDIRECT() A
-
-#define X(arg) arg
-#define Y(arg) X(arg)
-#define Z(arg) Y(arg)
-
-   A(0)   // A_INDIRECT()(1)
-X( A(0) ) // A_INDIRECT()(2)
-Y( A(0) ) // A_INDIRECT()(3)
-Z( A(0) ) // A_INDIRECT()(4)
-```
-In the above, each invocation of A is subjected to a different number of scans, which causes the results to be different each time. 
-Normally, unlike the example in the previous example, an active argument eventually reaches a terminal, or inactive, state. For example,
-```C++
-#define B(n) \
-    n WHEN(n) \
-    ( \
-        B_INDIRECT OBSTRUCT()()(DEC(n)) \
-    ) \
-    /**/
-#define B_INDIRECT() B
-
-#define ID(x) x
-
-#define SCAN(x) ID(ID(ID(ID(ID(x)))))
-
-SCAN( B(0) ) // 0
-SCAN( B(1) ) // 1 0
-SCAN( B(2) ) // 2 1 0
-SCAN( B(3) ) // 3 2 1 0
-```
-Here, each invocation of B creates an active argument that eventually reaches a terminal state. However, each invocation reaches that terminal state at a different time (i.e. after a different number of scans).
-
-Not all useful active arguments reach a terminal state. The following code produces an infinite list:
-```C++
-#define HEAD(list) HEAD_I list
-#define HEAD_I(head, tail) head
-
-#define TAIL(list) TAIL_I list
-#define TAIL_I(head, tail) tail
-
-#define STREAM(x, op, data) (x, STREAM_I(x, op, data))
-#define STREAM_INDIRECT() STREAM_I
-#define STREAM_I(x, op, data) \
-    IIF(IS_PAREN(TAIL_I(~, ()))) \
-    ( \
-        STREAM_INDIRECT OBSTRUCT()()(x, op, data) EAT, \
-        STREAM_II \
-    )(op(x, data), op, data) \
-    /**/
-#define STREAM_II(x, op, data) \
-    (x, DEFER(STREAM_INDIRECT)()(x, op, data)) \
-    /**/
-
-#define NATURALS STREAM(0, NATURALS_OP, ~)
-#define NATURALS_OP(x, _) INC(x)
-
-HEAD(NATURALS)             // 0
-HEAD(TAIL(NATURALS))       // 1
-HEAD(TAIL(TAIL(NATURALS))) // 2
-```
-The `NATURALS` macro conceptually expands to a list of all natural numbers. (Because this code is using `INC`, the value eventually will saturate, causing an infinite list of values saturated to maximum of `INC`(which is 9 for the examples in this page) from that point on.) 
-
-We can also use active arguments for recursion. We can define an `EVAL` macro like this:
-```C++
-#define EVAL(...) A(A(A(__VA_ARGS__)))
-#define A(...) B(B(B(__VA_ARGS__)))
-#define B(...) C(C(C(__VA_ARGS__)))
-#define C(...) D(D(D(__VA_ARGS__)))
-#define D(...) E(E(E(__VA_ARGS__)))
-#define E(...) __VA_ARGS__
-```
-This basically forces several scans causing the active argument to expand several times. Here is how a `REPEAT` macro could be implemented:
+We use a `REPEAT_INDIRECT` macro to refer back to itself recursively. This prevents the macro from being painted blue, since it will expand on a different scan(and using a different disabling context).
 ```C++
 #define REPEAT(count, macro, ...) \
     WHEN(count) \
     ( \
-        REPEAT_INDIRECT OBSTRUCT() () \
+        DEFER(REPEAT_INDIRECT) () \
         ( \
             DEC(count), macro, __VA_ARGS__ \
         ) \
-        macro OBSTRUCT() \
+        DEFER(macro) \
         ( \
             DEC(count), __VA_ARGS__ \
         ) \
-    ) \
+    )
 #define REPEAT_INDIRECT() REPEAT
+
+//An example of using this macro
+#define M(s, i, _) i
+EVAL(REPEAT(8, M, ~)) // 0 1 2 3 4 5 6 7
 ```
-This form of recursion, while interesting, has several major drawbacks. Most of them can be minimized, in one way or another, but a fundamental problem is efficiency. Eventually, the active argument reaches a terminal state--at which point it no longer changes--and no further scans are required to produce the final result. However, further scans are applied anyway--exponentially. Another drawback is that this approach effectively enforces a continuation style because it destroys call-and-return semantics. In the above example, the result of the "nested" use of `REPEAT` is not needed for further calculation, so it isn't an issue. That is not always the case. 
