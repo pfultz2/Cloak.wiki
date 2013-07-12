@@ -82,7 +82,7 @@ CHECK(xxx) // Expands to 0
 ```
 So with this, we can create some detection macros. For instance, if we want to detect for parenthesis:
 ```C++
-#define IS_PAREN(x) IS_PAREN_PROBE x
+#define IS_PAREN(x) CHECK(IS_PAREN_PROBE x)
 #define IS_PAREN_PROBE(...) PROBE(~)
 IS_PAREN(()) // Expands to 1
 IS_PAREN(xxx) // Expands to 0
