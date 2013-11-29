@@ -169,7 +169,7 @@ Also we can build a `WHILE` macro that takes a user defined predicate, like so:
 ```
 This will keep on applying the `op` macro until the `pred` returns true.
 ## Comparison
-In order to compare two tokens, we can take advantage of the fact that tokens get painted blue. If we put the macro inside of the another macro, and then detect if it expands or not. If the two macros are not the same then it won't fully expand. So if we want to compare two token `foo` and `bar`, we can define two corresponding marcos:
+In order to compare two tokens, we can take advantage of the fact that tokens get painted blue. We can put the macro inside of the another macro, and then detect if it expands or not. If the two macros are not the same then it won't fully expand. So if we want to compare two token `foo` and `bar`, we can define two corresponding marcos:
 ```c
 #define COMPARE_foo(x) x
 #define COMPARE_bar(x) x
