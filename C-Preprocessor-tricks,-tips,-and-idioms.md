@@ -41,9 +41,9 @@ With pattern matching we can define other operations, such as `COMPL` which take
 ```
 or `BITAND`:
 ```c
-# define BITAND(x) PRIMITIVE_CAT(BITAND_, x)
-# define BITAND_0(y) 0
-# define BITAND_1(y) y
+#define BITAND(x) PRIMITIVE_CAT(BITAND_, x)
+#define BITAND_0(y) 0
+#define BITAND_1(y) y
 ```
 We can define increment and decrement operators as macros:
 ```c
@@ -159,7 +159,7 @@ Also we can build a `WHILE` macro that takes a user defined predicate, like so:
 #define WHILE(pred, op, ...) \
     IF(pred(__VA_ARGS__)) \
     ( \
-        DEFER(WHILE_INDIRECT) () \
+        OBSTRUCT(WHILE_INDIRECT) () \
         ( \
             pred, op, op(__VA_ARGS__) \
         ), \
@@ -199,7 +199,7 @@ IIF(BITAND(IS_COMPARABLE(x))(IS_COMPARABLE(y)) ) \
 ( \
    PRIMITIVE_COMPARE, \
    1 EAT \
-))(x, y)
+)(x, y)
 ```
 And now we can create a corresponding `EQUAL` macro by using our previous `COMPL` macro:
 ```c
