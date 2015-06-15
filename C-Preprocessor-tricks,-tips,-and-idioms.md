@@ -16,7 +16,7 @@ IIF(1)(true, false)
 // because its inhibited by the ## operator
 IIF(A())(true, false) 
 ```
-The way to work around this is to use another indirection. Sense this is commonly done we can write a macro called `CAT` that will concatenate without inhibition.
+The way to work around this is to use another indirection. Since this is commonly done we can write a macro called `CAT` that will concatenate without inhibition.
 ```c
 #define CAT(a, ...) PRIMITIVE_CAT(a, __VA_ARGS__)
 #define PRIMITIVE_CAT(a, ...) a ## __VA_ARGS__
